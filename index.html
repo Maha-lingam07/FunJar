@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#12131c" />
+    <meta name="description" content="FunJar: play classic Java (J2ME) phone games right in your browser." />
+    <title>FunJar · Play Java phone games online</title>
+    <link rel="icon" href="assets/funjar-mark.svg" type="image/svg+xml" />
+    <link rel="preload" href="assets/fonts/press-start-2p-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/pixelify-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="sky" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <a class="brand" href="#home" aria-label="FunJar home"><img src="assets/funjar-mark.svg" alt="" width="40" height="40" /><span class="brand-word">Fun<b>Jar</b></span></a>
+      <nav class="main-nav" aria-label="Main navigation">
+        <a class="nav-link" href="#collection">Games <span class="nav-count" id="navCount">00</span></a>
+        <a class="nav-link" href="#favourites"><span class="heart mini" aria-hidden="true"></span> Favourites <span class="nav-count" id="navFavCount">00</span></a>
+        <a class="nav-link" href="#mygames">My games</a>
+        <a class="nav-link" href="#controls">Controls</a>
+      </nav>
+      <div class="top-actions">
+        <span class="status-pill" title="Game saves are kept in this browser"><i></i> Saves stay on this device</span>
+        <button class="px-icon" id="settingsOpen" type="button" aria-label="Key settings" title="Key settings">⚙</button>
+      </div>
+    </header>
+
+    <main id="home">
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">▶ Old Java games, replayed</p>
+          <h1>Vanakkam Friends<br /><span class="hl">Have Fun!</span></h1>
+          <p class="lead">The little games from your old keypad phone, running right here in the browser. No installs, no sign-ups: pick a game and play.</p>
+          <div class="hero-actions">
+            <a class="px-btn" href="#collection"><span class="ico">▶</span> Browse games</a>
+            <a class="px-btn ghost" href="#controls">How to play</a>
+          </div>
+          <ul class="hero-stats">
+            <li><b id="gameCount">00</b><span>games</span></li>
+            <li><b>PC</b><span>keyboard</span></li>
+            <li><b>📱</b><span>touch keypad</span></li>
+          </ul>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="pixel-sun"></div>
+          <div class="logo-stage">
+            <img src="assets/funjar-logo-light.svg" alt="" width="450" height="398" fetchpriority="high" />
+          </div>
+          <div class="pixel-ground"></div>
+          <span class="spark s1"></span><span class="spark s2"></span><span class="spark s3"></span><span class="spark s4"></span>
+          <p class="insert">INSERT COIN</p>
+        </div>
+      </section>
+
+      <section class="favourites section-wrap" id="favourites">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">♥ Your picks</p>
+            <h2>Favourites <span class="count-chip" id="favCount">00</span></h2>
+          </div>
+        </div>
+        <div class="game-grid" id="favGrid" aria-live="polite"></div>
+      </section>
+
+      <section class="collection section-wrap" id="collection">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">◆ Select player 1</p>
+            <h2>Game library</h2>
+          </div>
+          <label class="search-box"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Find a game…" aria-label="Find a game" autocomplete="off" /><kbd>Ctrl K</kbd></label>
+        </div>
+        <div class="filter-tabs" role="tablist" aria-label="Filter games">
+          <button class="filter-tab selected" data-filter="all" role="tab" aria-selected="true">All <span id="gameCountHeader">00</span></button>
+          <button class="filter-tab" data-filter="recent" role="tab" aria-selected="false">Last played</button>
+          <button class="filter-tab" data-filter="saved" role="tab" aria-selected="false">Played here</button>
+        </div>
+        <div class="game-grid" id="gameGrid" aria-live="polite"></div>
+      </section>
+
+      <section class="mygames section-wrap" id="mygames">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">◆ Bring your own</p>
+            <h2>My games</h2>
+          </div>
+        </div>
+        <label class="upload-drop" id="uploadDrop">
+          <input type="file" id="uploadInput" accept=".jar,application/java-archive" multiple />
+          <span class="upload-icon" aria-hidden="true">⬆</span>
+          <span class="upload-text"><b>Add a .jar game from your device</b><span>Click to choose, or drop files here. Files stay in this browser only and are never uploaded to our server.</span></span>
+          <span class="px-btn small" aria-hidden="true">Choose file</span>
+        </label>
+        <p class="upload-note" id="uploadNote" role="status" aria-live="polite"></p>
+        <div class="game-grid" id="uploadGrid" aria-live="polite"></div>
+      </section>
+
+      <section class="controls section-wrap" id="controls">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">◆ Controls</p>
+            <h2>How to play</h2>
+          </div>
+          <button class="px-btn small" type="button" id="controlsEdit"><span class="ico">⚙</span> Customize keys</button>
+        </div>
+        <div class="controls-grid">
+          <article class="px-panel">
+            <h3>⌨ On a computer</h3>
+            <p>Your keyboard becomes the phone keypad. Each phone key can have two keyboard keys. Change them any time with <b>Customize keys</b>; your layout is saved in this browser.</p>
+            <div class="key-legend" id="keyLegend"></div>
+          </article>
+          <article class="px-panel">
+            <h3>📱 On a phone</h3>
+            <p>Turn your phone sideways. The game sits in the middle with the soft keys and D-pad on the left and the number pad on the right, just like a classic keypad phone.</p>
+            <div class="mini-phone" aria-hidden="true">
+              <div class="mp-left"><i></i><i></i><span class="mp-dpad"><em>OK</em></span></div>
+              <div class="mp-screen"></div>
+              <div class="mp-right"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+            <p class="tip">Tip: slide your thumb across the D-pad to change direction without lifting it. ◀ goes back to the library; ⚙ opens the emulator options.</p>
+          </article>
+          <article class="px-panel">
+            <h3>💾 Saves &amp; tips</h3>
+            <ul class="tips">
+              <li>Progress is saved by the game itself, inside this browser.</li>
+              <li>Clearing site data or switching browsers removes saves.</li>
+              <li>If a game misbehaves, open <b>Emulator menu</b> in the player to change phone type, screen size or sound, then restart it.</li>
+              <li>The first launch downloads the Java runtime, so it takes a little longer.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <a class="brand" href="#home"><img src="assets/funjar-mark.svg" alt="" width="32" height="32" /><span class="brand-word">Fun<b>Jar</b></span></a>
+        <p class="footer-credit"><a href="https://github.com/Maha-lingam07/" target="_blank" rel="noopener">Made with <span class="love" role="img" aria-label="love">💖</span></a><span class="sep" aria-hidden="true">|</span><a href="https://github.com/Maha-lingam07/FunJar.git" target="_blank" rel="noopener">Contribute</a></p>
+        <span class="footer-right">© FunJar · Runs on freej2me-web</span>
+      </footer>
+    </main>
+
+    <section class="player" id="player" aria-label="Game player" hidden>
+      <div class="player-bar">
+        <button class="px-btn small ghost" id="backHome" type="button"><span class="ico">◀</span> Library</button>
+        <div class="now-playing"><span class="live-dot"></span><span id="playingTitle">Now playing</span></div>
+        <div class="player-actions">
+          <button class="px-btn small ghost" id="emulatorMenu" type="button" title="Freej2me options: phone type, screen size, sound">Emulator menu</button>
+          <button class="px-btn small ghost" id="keySettings" type="button" title="Customize keys"><span class="ico">⚙</span> Keys</button>
+          <button class="px-btn small" id="fullscreenButton" type="button"><span class="ico">⛶</span> Fullscreen</button>
+        </div>
+      </div>
+      <div class="player-body">
+        <div class="stage">
+          <iframe id="gameFrame" title="Java game" allow="fullscreen; autoplay; gamepad"></iframe>
+          <div class="loading-screen" id="playerLoading">
+            <img src="assets/funjar-mark.svg" alt="" width="96" height="96" class="loading-logo" />
+            <div class="loading-bar"><i></i></div>
+            <span id="playerStatus">Loading…</span>
+            <button class="px-btn small" id="retryGame" type="button" hidden>Retry</button>
+          </div>
+        </div>
+        <aside class="player-side" aria-label="Keyboard controls">
+          <h3>Controls</h3>
+          <div class="key-legend compact" id="playerLegend"></div>
+          <button class="px-btn small ghost wide" type="button" id="sideEdit"><span class="ico">⚙</span> Customize keys</button>
+          <p class="side-note">Click the game screen if keys stop responding.</p>
+        </aside>
+      </div>
+      <button class="fs-chip fs-keys" id="fullscreenKeys" type="button" aria-label="Key settings" title="Key settings">⚙</button>
+      <button class="fs-chip fs-exit" id="fullscreenExit" type="button" aria-label="Exit fullscreen" title="Exit fullscreen">✕</button>
+
+      <div class="rotate-prompt" id="rotatePrompt" hidden>
+        <div class="rotate-card">
+          <div class="rotate-phone" aria-hidden="true"><i></i></div>
+          <h2>Turn your phone sideways</h2>
+          <p>FunJar games play in landscape, with the D-pad on the left and the number keys on the right.</p>
+          <button class="px-btn" type="button" id="rotateLock"><span class="ico">⟳</span> Rotate &amp; go fullscreen</button>
+          <button class="px-btn ghost small" type="button" id="rotateSkip">Play upright instead</button>
+        </div>
+      </div>
+    </section>
+
+    <dialog id="settingsDialog" class="settings-dialog">
+      <form method="dialog">
+        <div class="dialog-head">
+          <div>
+            <p class="eyebrow">◆ Key setup</p>
+            <h2>Customize keys</h2>
+          </div>
+          <button class="px-icon" value="close" aria-label="Close key settings">✕</button>
+        </div>
+        <p class="dialog-copy">Click a key box, then press the keyboard key you want. <kbd>Esc</kbd> cancels, <kbd>Backspace</kbd> clears the box. A key can only do one thing, so taking a key moves it here. In a game, <kbd>Esc</kbd> always opens the emulator menu.</p>
+        <p class="dialog-note" id="keymapNote" role="status" aria-live="polite"></p>
+        <div class="keymap-list" id="keymapList"></div>
+        <div class="dialog-actions">
+          <button class="px-btn ghost small" type="button" id="resetKeys">Reset to defaults</button>
+          <button class="px-btn small" value="done">Done</button>
+        </div>
+      </form>
+    </dialog>
+    <script src="app.js"></script>
+  </body>
+</html>

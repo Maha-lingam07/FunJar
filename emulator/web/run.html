@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <title>FunJar player</title>
+    <link rel="icon" href="../../assets/funjar-mark.svg" type="image/svg+xml">
+<style>
+    :root {
+        --frame-a: #262a33;
+        --frame-b: #1a1d23;
+        --key-a: #3a3f4a;
+        --key-b: #2b2f37;
+        --key-edge: #15171c;
+        --key-text: #f1f3f6;
+        --key-sub: #9aa1ad;
+        --ok-a: #43c46b;
+        --ok-b: #23994a;
+        --ok-edge: #146b31;
+    }
+    html, body {
+        height: 100%;
+    }
+    body {
+        margin: 0;
+        padding: 0;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        background: #0d0e12;
+        color: #e8e8e8;
+        overflow: hidden;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+    #screen-area {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+    }
+    #display {
+        background-color: #000;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+        touch-action: none;
+    }
+    #display:focus {
+        outline: none;
+    }
+    #loading {
+        font: 600 15px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        color: #ffb347;
+        text-align: center;
+        padding: 0 16px;
+    }
+
+    .device-top, .keypad-part, #device-frame { display: none; }
+
+    /* ---------- Phone layout (FunJar mobile, ?mobile=1) ---------- */
+    body.mobile {
+        background: #0b0c10;
+    }
+    body.mobile #device-frame {
+        display: block;
+        position: absolute;
+        inset: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+        border-radius: clamp(18px, 6vh, 56px);
+        background: linear-gradient(180deg, var(--frame-a), var(--frame-b));
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.07), inset 0 -2px 0 rgba(0,0,0,.4), 0 0 0 1px #0a0b0e;
+    }
+    body.mobile .device-top {
+        display: flex;
+        position: absolute;
+        left: 0; right: 0;
+        top: max(8px, env(safe-area-inset-top));
+        height: var(--top-h);
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 3px;
+        pointer-events: none;
+        z-index: 2;
+    }
+    .speaker {
+        width: clamp(60px, 9vw, 150px);
+        height: clamp(5px, 1.3vh, 10px);
+        border-radius: 99px;
+        background: repeating-linear-gradient(90deg, #08090b 0 4px, #2a2e36 4px 6px);
+        box-shadow: inset 0 1px 2px rgba(0,0,0,.8);
+    }
+    .brand {
+        font: 700 clamp(9px, 2.2vh, 14px)/1 system-ui, sans-serif;
+        letter-spacing: .32em;
+        color: #8d939e;
+        padding-left: .32em;
+    }
+    .brand b { color: #e88a1a; font-weight: 800; }
+    .corner-btn {
+        position: absolute;
+        top: max(10px, env(safe-area-inset-top));
+        z-index: 3;
+        height: clamp(26px, 7vh, 38px);
+        min-width: clamp(26px, 7vh, 38px);
+        padding: 0 10px;
+        border: 0;
+        border-radius: 99px;
+        background: linear-gradient(180deg, #343943, #262a31);
+        box-shadow: 0 2px 0 #121418, inset 0 1px 0 rgba(255,255,255,.08);
+        color: #c6cbd3;
+        font: 700 clamp(11px, 2.4vh, 14px)/1 system-ui, sans-serif;
+        letter-spacing: .04em;
+        display: none;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+    }
+    .corner-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 #121418; }
+    body.mobile .corner-btn { display: flex; }
+    #fj-back { left: calc(max(10px, env(safe-area-inset-left)) + 2.4vw); }
+    #fj-menu { right: calc(max(10px, env(safe-area-inset-right)) + 2.4vw); }
+
+    /* shared key look (copied from the reference phone layout) */
+    .key {
+        -webkit-tap-highlight-color: transparent;
+        appearance: none;
+        border: 0;
+        margin: 0;
+        padding: 0;
+        color: var(--key-text);
+        background: linear-gradient(180deg, var(--key-a), var(--key-b));
+        box-shadow: 0 4px 0 var(--key-edge), 0 6px 10px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
+        cursor: pointer;
+        transition: transform .05s ease, box-shadow .05s ease, filter .05s ease;
+        touch-action: none;
+    }
+    .key.active {
+        transform: translateY(3px);
+        box-shadow: 0 1px 0 var(--key-edge), 0 2px 4px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05);
+        filter: brightness(1.18);
+    }
+
+    body.mobile .keypad-part {
+        display: flex;
+        position: absolute;
+        box-sizing: border-box;
+        touch-action: none;
+        -webkit-tap-highlight-color: transparent;
+        z-index: 1;
+    }
+
+    /* Landscape: soft keys + D-pad left, screen centre, number pad right */
+    body.mobile {
+        --side: clamp(150px, 31vw, 440px);
+        --top-h: clamp(22px, 9vh, 64px);
+        --pad-y: clamp(8px, 4vh, 40px);
+    }
+    body.mobile #left-keys {
+        left: max(6px, env(safe-area-inset-left));
+        top: 0; bottom: 0;
+        width: var(--side);
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: clamp(10px, 7vh, 60px);
+        padding: var(--top-h) 1.6vw var(--pad-y) 3vw;
+    }
+    body.mobile #right-keys {
+        right: max(6px, env(safe-area-inset-right));
+        top: 0; bottom: 0;
+        width: var(--side);
+        align-items: center;
+        justify-content: center;
+        padding: var(--top-h) 3vw var(--pad-y) 1.6vw;
+    }
+    body.mobile #screen-area {
+        left: calc(var(--side) + max(6px, env(safe-area-inset-left)));
+        right: calc(var(--side) + max(6px, env(safe-area-inset-right)));
+        top: calc(var(--top-h) + max(8px, env(safe-area-inset-top)));
+        bottom: calc(var(--pad-y) + max(6px, env(safe-area-inset-bottom)));
+        border-radius: clamp(10px, 3.5vh, 30px);
+        background: radial-gradient(120% 90% at 50% 0%, #1b1f27 0%, #0a0b0e 60%);
+        box-shadow: inset 0 0 0 2px #050608, inset 0 2px 14px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,255,.05);
+        padding: clamp(4px, 2vh, 18px);
+    }
+
+    .soft-row {
+        display: flex;
+        gap: clamp(8px, 1.6vw, 22px);
+        width: 100%;
+        justify-content: center;
+    }
+    .soft {
+        flex: 1;
+        max-width: 230px;
+        height: clamp(34px, 12vh, 92px);
+        border-radius: 999px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .soft i {
+        display: block;
+        width: 30%;
+        height: clamp(3px, .9vh, 7px);
+        border-radius: 9px;
+        background: #9aa1ad;
+    }
+
+    .dpad {
+        position: relative;
+        width: min(calc(var(--side) * .82), 56vh);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: radial-gradient(circle at 50% 38%, #2e333c 0%, #23272e 55%, #1c1f25 100%);
+        box-shadow: 0 5px 0 #121418, 0 10px 22px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06), inset 0 -3px 10px rgba(0,0,0,.35);
+        touch-action: none;
+    }
+    .dpad .arrow {
+        position: absolute;
+        width: 28%;
+        height: 28%;
+        background: transparent;
+        box-shadow: none;
+        border-radius: 30%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .dpad .arrow::before {
+        content: "";
+        width: 0; height: 0;
+        border-style: solid;
+        opacity: .85;
+    }
+    .dpad .arrow.active { transform: none; box-shadow: none; filter: none; background: rgba(255,255,255,.07); }
+    .dpad .up    { left: 36%; top: 4%; }
+    .dpad .down  { left: 36%; bottom: 4%; }
+    .dpad .left  { top: 36%; left: 4%; }
+    .dpad .right { top: 36%; right: 4%; }
+    .dpad .up::before    { border-width: 0 clamp(7px,2.1vh,15px) clamp(10px,2.8vh,20px); border-color: transparent transparent #b9bec7; }
+    .dpad .down::before  { border-width: clamp(10px,2.8vh,20px) clamp(7px,2.1vh,15px) 0; border-color: #b9bec7 transparent transparent; }
+    .dpad .left::before  { border-width: clamp(7px,2.1vh,15px) clamp(10px,2.8vh,20px) clamp(7px,2.1vh,15px) 0; border-color: transparent #b9bec7 transparent transparent; }
+    .dpad .right::before { border-width: clamp(7px,2.1vh,15px) 0 clamp(7px,2.1vh,15px) clamp(10px,2.8vh,20px); border-color: transparent transparent transparent #b9bec7; }
+    .dpad .ok {
+        position: absolute;
+        left: 50%; top: 50%;
+        width: 36%;
+        height: 36%;
+        margin: -18% 0 0 -18%;
+        border-radius: 50%;
+        background: linear-gradient(180deg, var(--ok-a), var(--ok-b));
+        box-shadow: 0 4px 0 var(--ok-edge), 0 8px 14px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.25);
+        font: 800 clamp(13px, 4.4vh, 30px)/1 system-ui, sans-serif;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .dpad .ok.active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ok-edge), inset 0 1px 0 rgba(255,255,255,.2); }
+
+    .numpad {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: repeat(4, 1fr);
+        gap: clamp(6px, 2.6vh, 24px) clamp(6px, 1.4vw, 22px);
+        width: 100%;
+        max-width: 420px;
+        height: min(100%, 78vh);
+        max-height: 560px;
+    }
+    .numpad .key {
+        border-radius: clamp(10px, 3vh, 22px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: .35em;
+        font: 600 clamp(16px, 6.4vh, 42px)/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    .numpad .key small {
+        font-size: .46em;
+        font-weight: 500;
+        color: var(--key-sub);
+        letter-spacing: .02em;
+        min-width: 0;
+    }
+
+    /* Portrait (player chose to keep playing upright): screen on top, keys below */
+    @media (orientation: portrait) {
+        body.mobile {
+            --top-h: clamp(26px, 5vh, 44px);
+            --ctrl-h: clamp(180px, 42vh, 380px);
+        }
+        body.mobile #screen-area {
+            left: calc(max(6px, env(safe-area-inset-left)) + 3vw);
+            right: calc(max(6px, env(safe-area-inset-right)) + 3vw);
+            top: calc(var(--top-h) + max(8px, env(safe-area-inset-top)));
+            bottom: calc(var(--ctrl-h) + max(6px, env(safe-area-inset-bottom)));
+            padding: 6px;
+        }
+        body.mobile #left-keys, body.mobile #right-keys {
+            top: auto;
+            bottom: max(6px, env(safe-area-inset-bottom));
+            height: var(--ctrl-h);
+            width: 50%;
+            padding: 12px 3vw 16px;
+            gap: 14px;
+        }
+        body.mobile #left-keys { left: 0; }
+        body.mobile #right-keys { right: 0; }
+        body.mobile .dpad { width: min(42vw, calc(var(--ctrl-h) - 90px)); }
+        body.mobile .soft { height: 34px; }
+        body.mobile .numpad { height: 100%; gap: 8px; }
+        body.mobile .numpad .key { font-size: clamp(16px, 5vw, 26px); border-radius: 12px; }
+        body.mobile .numpad .key small { display: none; }
+        body.mobile .brand { display: none; }
+    }
+</style>
+</head>
+<body>
+    <div id="device-frame" aria-hidden="true"></div>
+    <div class="device-top" aria-hidden="true">
+        <div class="speaker"></div>
+        <div class="brand"><b>FUN</b>JAR</div>
+    </div>
+    <button id="fj-back" class="corner-btn" type="button" aria-label="Back to games">&#9664;</button>
+    <button id="fj-menu" class="corner-btn" type="button" aria-label="Emulator options" title="Emulator options">&#9881;</button>
+
+    <div id="screen-area">
+        <canvas tabindex="0" id="display" style="display: none;"></canvas>
+        <div id="loading">Loading...</div>
+    </div>
+
+    <div id="left-keys" class="keypad-part" aria-label="Soft keys and direction pad">
+        <div class="soft-row">
+            <button tabindex="-1" data-key="F1" class="key soft" aria-label="Left soft key"><i></i></button>
+            <button tabindex="-1" data-key="F2" class="key soft" aria-label="Right soft key"><i></i></button>
+        </div>
+        <div class="dpad">
+            <span data-key="ArrowUp" class="key arrow up" aria-label="Up"></span>
+            <span data-key="ArrowLeft" class="key arrow left" aria-label="Left"></span>
+            <span data-key="ArrowRight" class="key arrow right" aria-label="Right"></span>
+            <span data-key="ArrowDown" class="key arrow down" aria-label="Down"></span>
+            <span data-key="Enter" class="key ok" aria-label="OK">OK</span>
+        </div>
+    </div>
+    <div id="right-keys" class="keypad-part" aria-label="Number keys">
+        <div class="numpad">
+            <button tabindex="-1" data-key="Digit1" class="key">1<small></small></button>
+            <button tabindex="-1" data-key="Digit2" class="key">2<small>ABC</small></button>
+            <button tabindex="-1" data-key="Digit3" class="key">3<small>DEF</small></button>
+            <button tabindex="-1" data-key="Digit4" class="key">4<small>GHI</small></button>
+            <button tabindex="-1" data-key="Digit5" class="key">5<small>JKL</small></button>
+            <button tabindex="-1" data-key="Digit6" class="key">6<small>MNO</small></button>
+            <button tabindex="-1" data-key="Digit7" class="key">7<small>PQRS</small></button>
+            <button tabindex="-1" data-key="Digit8" class="key">8<small>TUV</small></button>
+            <button tabindex="-1" data-key="Digit9" class="key">9<small>WXYZ</small></button>
+            <button tabindex="-1" data-key="NumpadMultiply" class="key">*<small>+</small></button>
+            <button tabindex="-1" data-key="Digit0" class="key">0<small>&#9251;</small></button>
+            <button tabindex="-1" data-key="NumpadDivide" class="key">#<small>&#8679;</small></button>
+        </div>
+    </div>
+    <script src="https://cjrtnc.leaningtech.com/20260317_2978/loader.js"></script>
+    <script type="module" src="src/main.js"></script>
+</body>
+</html>

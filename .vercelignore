@@ -1,0 +1,11 @@
+# Not needed by the live site (keeps the upload small)
+_backup_before_redesign
+emulator/src
+emulator/resources
+emulator/builder_image
+emulator/build.xml
+emulator/web/libmidi/wasm
+emulator/web/libmidi/test
+emulator/web/libmedia/test
+emulator/web/libmedia/transcode/wasm
+server.js
