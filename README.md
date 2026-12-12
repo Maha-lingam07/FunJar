@@ -7,8 +7,6 @@
 
 ### Old Java games, replayed. Right in your browser.
 
-**Vanakkam Friends, have fun!** 🎮
-
 No installs. No sign-ups. Just pick a game and press **OK**.
 
 ![Games](https://img.shields.io/badge/games-18-ED6431?style=for-the-badge)
