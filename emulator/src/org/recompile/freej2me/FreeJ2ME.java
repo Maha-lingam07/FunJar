@@ -219,7 +219,11 @@ public class FreeJ2ME {
 				int y = e.y;
 
 				if (rotateDisplay) {
-					x = e.y;
+					// FunJar: the LCD is drawn with TRANS_ROT270 (turned 90 degrees
+					// anticlockwise), so screen (x, y) maps back to game
+					// (lcdWidth - 1 - y, x). The old plain swap mirrored the game's
+					// x axis: drags went the wrong way and taps missed.
+					x = lcdWidth - 1 - e.y;
 					y = e.x;
 				}
 
@@ -231,7 +235,11 @@ public class FreeJ2ME {
 				int y = e.y;
 
 				if (rotateDisplay) {
-					x = e.y;
+					// FunJar: the LCD is drawn with TRANS_ROT270 (turned 90 degrees
+					// anticlockwise), so screen (x, y) maps back to game
+					// (lcdWidth - 1 - y, x). The old plain swap mirrored the game's
+					// x axis: drags went the wrong way and taps missed.
+					x = lcdWidth - 1 - e.y;
 					y = e.x;
 				}
 
@@ -244,7 +252,11 @@ public class FreeJ2ME {
 				int y = e.y;
 
 				if (rotateDisplay) {
-					x = e.y;
+					// FunJar: the LCD is drawn with TRANS_ROT270 (turned 90 degrees
+					// anticlockwise), so screen (x, y) maps back to game
+					// (lcdWidth - 1 - y, x). The old plain swap mirrored the game's
+					// x axis: drags went the wrong way and taps missed.
+					x = lcdWidth - 1 - e.y;
 					y = e.x;
 				}
 

@@ -60,6 +60,30 @@
 
     .device-top, .keypad-part, #device-frame { display: none; }
 
+    /* Phones keep sound off until this frame is tapped once */
+    #tap-to-play {
+        position: absolute;
+        left: 50%; top: 50%;
+        transform: translate(-50%, -50%);
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 18px 30px;
+        border: 0;
+        border-radius: 14px;
+        background: linear-gradient(180deg, var(--ok-a), var(--ok-b));
+        box-shadow: 0 5px 0 var(--ok-edge), 0 10px 24px rgba(0,0,0,.5);
+        color: #fff;
+        font: 800 clamp(16px, 4.5vh, 24px)/1 system-ui, sans-serif;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+        cursor: pointer;
+        animation: tap-pulse 1.2s ease-in-out infinite;
+    }
+    #tap-to-play:active { transform: translate(-50%, calc(-50% + 3px)); box-shadow: 0 2px 0 var(--ok-edge); }
+    @keyframes tap-pulse { 50% { filter: brightness(1.15); } }
+
     /* ---------- Phone layout (FunJar mobile, ?mobile=1) ---------- */
     body.mobile {
         background: #0b0c10;
@@ -122,6 +146,8 @@
     body.mobile .corner-btn { display: flex; }
     #fj-back { left: calc(max(10px, env(safe-area-inset-left)) + 2.4vw); }
     #fj-menu { right: calc(max(10px, env(safe-area-inset-right)) + 2.4vw); }
+    #fj-fit { right: calc(max(10px, env(safe-area-inset-right)) + 2.4vw + clamp(26px, 7vh, 38px) + 22px); }
+    #fj-fit[aria-pressed="true"] { color: #ffb347; }
 
     /* shared key look (copied from the reference phone layout) */
     .key {
@@ -154,8 +180,8 @@
 
     /* Landscape: soft keys + D-pad left, screen centre, number pad right */
     body.mobile {
-        --side: clamp(150px, 31vw, 440px);
-        --top-h: clamp(22px, 9vh, 64px);
+        --side: clamp(118px, 25vw, 340px);
+        --top-h: clamp(40px, 13vh, 64px);
         --pad-y: clamp(8px, 4vh, 40px);
     }
     body.mobile #left-keys {
@@ -176,15 +202,30 @@
         justify-content: center;
         padding: var(--top-h) 3vw var(--pad-y) 1.6vw;
     }
+    /* FunJar: the game gets the whole screen. The keys sit on top of it at the
+       sides; main.js sizes the game to the space between them when that is big
+       enough, and otherwise lets it run under the keys (which then turn
+       see-through, body.keys-over). */
     body.mobile #screen-area {
-        left: calc(var(--side) + max(6px, env(safe-area-inset-left)));
-        right: calc(var(--side) + max(6px, env(safe-area-inset-right)));
-        top: calc(var(--top-h) + max(8px, env(safe-area-inset-top)));
-        bottom: calc(var(--pad-y) + max(6px, env(safe-area-inset-bottom)));
-        border-radius: clamp(10px, 3.5vh, 30px);
-        background: radial-gradient(120% 90% at 50% 0%, #1b1f27 0%, #0a0b0e 60%);
-        box-shadow: inset 0 0 0 2px #050608, inset 0 2px 14px rgba(0,0,0,.8), 0 1px 0 rgba(255,255,255,.05);
-        padding: clamp(4px, 2vh, 18px);
+        left: env(safe-area-inset-left);
+        right: env(safe-area-inset-right);
+        top: env(safe-area-inset-top);
+        bottom: env(safe-area-inset-bottom);
+        padding: 0;
+        z-index: 0;
+    }
+    body.mobile .device-top { display: none; }
+    body.mobile #left-keys, body.mobile #right-keys { z-index: 2; }
+    body.mobile.keys-over .keypad-part .key:not(.arrow) { opacity: .5; }
+    body.mobile.keys-over .dpad { background: rgba(40,44,52,.38); box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
+    body.mobile.keys-over .dpad .ok { opacity: .6; }
+
+    /* Touch-screen games ('t': 1): no keypad, just the game */
+    body.mobile.touch-game .keypad-part, body.mobile.touch-game #device-frame { display: none !important; }
+    body.mobile.touch-game .corner-btn, body.mobile.keys-over .corner-btn {
+        background: rgba(20,22,27,.55);
+        box-shadow: 0 0 0 1px rgba(255,255,255,.14);
+        color: #e6e9ee;
     }
 
     .soft-row {
@@ -295,11 +336,15 @@
             --ctrl-h: clamp(180px, 42vh, 380px);
         }
         body.mobile #screen-area {
-            left: calc(max(6px, env(safe-area-inset-left)) + 3vw);
-            right: calc(max(6px, env(safe-area-inset-right)) + 3vw);
+            left: env(safe-area-inset-left);
+            right: env(safe-area-inset-right);
             top: calc(var(--top-h) + max(8px, env(safe-area-inset-top)));
             bottom: calc(var(--ctrl-h) + max(6px, env(safe-area-inset-bottom)));
-            padding: 6px;
+            padding: 0;
+        }
+        body.mobile.touch-game #screen-area {
+            top: env(safe-area-inset-top);
+            bottom: env(safe-area-inset-bottom);
         }
         body.mobile #left-keys, body.mobile #right-keys {
             top: auto;
@@ -328,6 +373,7 @@
     </div>
     <button id="fj-back" class="corner-btn" type="button" aria-label="Back to games">&#9664;</button>
     <button id="fj-menu" class="corner-btn" type="button" aria-label="Emulator options" title="Emulator options">&#9881;</button>
+    <button id="fj-fit" class="corner-btn" type="button" aria-label="Stretch to fill the screen" aria-pressed="false" title="Fit / stretch">&#10530;</button>
 
     <div id="screen-area">
         <canvas tabindex="0" id="display" style="display: none;"></canvas>

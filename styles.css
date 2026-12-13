@@ -551,7 +551,10 @@ kbd {
 .loading-screen.done { opacity: 0; visibility: hidden; pointer-events: none; }
 .loading-logo { animation: float 1.2s steps(3) infinite; }
 .loading-bar { width: min(260px, 70%); height: 20px; padding: 4px; box-shadow: 0 0 0 4px var(--line); }
-.loading-bar i { display: block; height: 100%; width: 100%; background: repeating-linear-gradient(90deg, var(--gold) 0 12px, transparent 12px 16px); animation: load 1.6s steps(8) infinite; transform-origin: left; }
+.loading-bar i { display: block; height: 100%; width: 0%; background: repeating-linear-gradient(90deg, var(--gold) 0 12px, transparent 12px 16px); transition: width .4s steps(4); }
+.loading-percent { font: 400 18px/1 var(--pixel); color: var(--gold); }
+.loading-screen.failed .loading-percent { display: none; }
+#stretchButton[aria-pressed="true"] { color: var(--gold); box-shadow: 0 0 0 3px var(--gold); }
 .loading-screen.failed .loading-bar, .loading-screen.failed .loading-logo { display: none; }
 .loading-screen.failed #playerStatus { color: var(--red); max-width: 40em; }
 @keyframes load { 0% { clip-path: inset(0 100% 0 0); } 100% { clip-path: inset(0 0 0 0); } }

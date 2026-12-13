@@ -269,11 +269,26 @@ async function loadGameConfig() {
   const listStart = source.indexOf('[');
   const header = listStart >= 0 ? source.slice(0, listStart) : '';
   const configSource = source.trimStart().startsWith('{') ? source : source.slice(listStart);
-  const json = configSource
-    .replace(/'([^']+)'\s*:/g, '"$1":')
+  // The config is written loosely (single quotes, trailing commas, sometimes
+  // `key=value` or unquoted keys), so normalise it to JSON first.
+  const toJson = text => text
+    .replace(/'([^']+)'\s*[:=]/g, '"$1":')
+    .replace(/([{,]\s*)([A-Za-z_]\w*)\s*[:=]/g, '$1"$2":')
     .replace(/:\s*'([^']*)'/g, (_, value) => `:${JSON.stringify(value)}`)
     .replace(/,\s*([}\]])/g, '$1');
-  const config = JSON.parse(json);
+  let config;
+  try {
+    config = JSON.parse(toJson(configSource));
+  } catch (error) {
+    // One broken entry must not hide the whole library: parse entries one by one
+    // and skip (and report) only the ones that still can't be read.
+    console.warn('Jars/config.txt is not valid; reading it entry by entry.', error);
+    config = [];
+    for (const entry of configSource.match(/\{[^{}]*\}/g) || []) {
+      try { config.push(JSON.parse(toJson(entry))); }
+      catch { console.warn(`Skipping unreadable entry in Jars/config.txt: ${entry.trim()}`); }
+    }
+  }
   const rows = Array.isArray(config) ? config : (config.games || config.items || config.list || []);
   if (!Array.isArray(rows)) throw new Error('Game config must contain a list.');
 
@@ -303,11 +318,9 @@ async function loadGameConfig() {
   const titles = {
     crazypengu_h2r9cd7z:'Crazy Penguin Catapult',
     diamondrus_lybcoaz8:'Diamond Rush',
-    prince_of_perisa_wa:'Prince of Persia: Warrior Within',
     prince_of_persia_sa_240x320_186822:'Prince of Persia: The Sands of Time',
     'bounce tales 2010':'Bounce Tales',
     carsradiat_slispo3q:'Cars RS 500',
-    crashbandi_wxdjwphn:'Crash Bandicoot: Mutant Island',
     danger_dash_244767:'Danger Dash',
     enthiranth_1xy7ordb:'Enthiran',
     icc_cricket_world_cu_245172:'ICC Cricket World Cup 2011',
@@ -339,12 +352,15 @@ async function loadGameConfig() {
     return {
       id:key,
       title,
-      subtitle:`${width} × ${height} · ${Number(row.l) === 1 ? 'LANDSCAPE' : 'PORTRAIT'}`,
+      subtitle:`${width} × ${height} · ${Number(row.l) === 1 ? 'LANDSCAPE' : 'PORTRAIT'}${Number(row.t) === 1 ? ' · TOUCH' : ''}`,
       file,
       icon:`assets/icons/${encodeURIComponent(base)}.png`,
       category:'JAVA · MOBILE CLASSIC',
       color:colors[index % colors.length],
       landscape:Number(row.l) === 1,
+      // 't': 1 marks a touch-screen game: on phones it gets the whole screen
+      // and no on-screen keypad.
+      touch:Number(row.t) === 1,
       width,
       height,
     };
@@ -657,8 +673,22 @@ const dropZone = $('#uploadDrop');
 dropZone.addEventListener('drop', event => { if (event.dataTransfer?.files?.length) addUploadedFiles(event.dataTransfer.files); });
 
 /* ---------- Player ---------- */
+function setProgress(percent) {
+  const value = Math.max(0, Math.min(100, Math.round(percent)));
+  $('#loadingFill').style.width = `${value}%`;
+  $('#loadingPercent').textContent = `${value}%`;
+  $('#loadingBar').setAttribute('aria-valuenow', String(value));
+}
+
+function stretchOn() {
+  try { return localStorage.getItem('funjar-stretch') === '1'; } catch { return false; }
+}
+function updateStretchButton() {
+  $('#stretchButton').setAttribute('aria-pressed', stretchOn() ? 'true' : 'false');
+}
+
 function setStatus(message, showRetry = false) {
-  $('#playerStatus').textContent = message;
+  if (message) $('#playerStatus').textContent = message;
   $('#retryGame').hidden = !showRetry;
   playerLoading.classList.toggle('failed', showRetry);
 }
@@ -684,6 +714,7 @@ function openGame(id) {
   localStorage.setItem('funjar-last-game', id);
   $('#playingTitle').textContent = currentGame.title;
   playerLoading.classList.remove('done');
+  setProgress(0);
   setStatus('Waking up the good old days…');
   player.hidden = false;
   player.classList.toggle('phone-mode', isTouchDevice);
@@ -700,6 +731,7 @@ function openGame(id) {
     launchParams.set('width', String(currentGame.width));
     launchParams.set('height', String(currentGame.height));
   }
+  if (currentGame.touch) launchParams.set('touch', '1');
   if (isTouchDevice) {
     launchParams.set('mobile', '1');
     enterPhoneMode();
@@ -752,12 +784,19 @@ window.addEventListener('message', event => {
     if (currentGame) {
       localStorage.setItem(`funjar-played-${currentGame.id}`, 'played');
     }
+    setProgress(100);
     playerLoading.classList.add('done');
     focusGame();
   } else if (event.data.type === 'funjar-game-error') {
     setStatus(event.data.message || 'The game could not be loaded.', true);
   } else if (event.data.type === 'funjar-progress') {
+    if (Number.isFinite(event.data.percent)) setProgress(event.data.percent);
     setStatus(event.data.message);
+  } else if (event.data.type === 'funjar-need-tap') {
+    // the frame shows its own "Tap to play" button: phones only switch sound on
+    // after a tap inside the game frame
+    setProgress(100);
+    playerLoading.classList.add('done');
   } else if (event.data.type === 'funjar-upload-info') {
     if (currentGame?.uploaded && event.data.id === currentGame.id && event.data.width > 0 && event.data.height > 0) {
       updateUploadSize(event.data.id, Number(event.data.width), Number(event.data.height));
@@ -816,8 +855,17 @@ async function lockLandscape() {
   updateRotatePrompt();
 }
 
+// Keypad games always want landscape (keys on both sides of the screen).
+// A touch game only does when its screen is wider than it is tall.
+function wantsLandscape(game) {
+  if (!game?.touch) return true;
+  const shownWidth = game.landscape ? game.height : game.width;
+  const shownHeight = game.landscape ? game.width : game.height;
+  return !(shownWidth > 0 && shownHeight > 0) || shownWidth > shownHeight;
+}
+
 function updateRotatePrompt() {
-  const show = isTouchDevice && !player.hidden && portraitQuery.matches && !portraitAllowed;
+  const show = isTouchDevice && !player.hidden && portraitQuery.matches && !portraitAllowed && wantsLandscape(currentGame);
   rotatePrompt.hidden = !show;
   const canLock = !!(player.requestFullscreen && screen.orientation?.lock);
   $('#rotateLock').hidden = !canLock;
@@ -827,7 +875,10 @@ function enterPhoneMode() {
   // Called from the Play tap, so the browser still treats this as a user
   // gesture: go fullscreen and turn to landscape where the browser allows it
   // (Android). Elsewhere (iPhone) the prompt asks the player to rotate.
-  if (portraitQuery.matches && player.requestFullscreen && screen.orientation?.lock) lockLandscape();
+  if (!wantsLandscape(currentGame)) {
+    // portrait touch game: just hide the browser bars
+    if (!document.fullscreenElement && player.requestFullscreen) player.requestFullscreen({ navigationUI:'hide' }).catch(() => {});
+  } else if (portraitQuery.matches && player.requestFullscreen && screen.orientation?.lock) lockLandscape();
   updateRotatePrompt();
 }
 
@@ -838,7 +889,38 @@ portraitQuery.addEventListener?.('change', () => {
 $('#rotateLock').addEventListener('click', lockLandscape);
 $('#rotateSkip').addEventListener('click', () => { portraitAllowed = true; updateRotatePrompt(); focusGame(); });
 
+/* ---------- Faster game start: warm the browser cache while browsing ---------- */
+// Fetches the player's own files once the home page is idle, so the first
+// game opens without waiting for them. Skipped on data-saver / 2G connections.
+function warmPlayerCache() {
+  const connection = navigator.connection;
+  if (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType || '')) return;
+  const files = [
+    'emulator/web/run.html',
+    'emulator/web/src/main.js',
+    'emulator/web/freej2me-funjar-v2.jar',
+    'emulator/web/libmidi/libmidi.wasm',
+    'https://cjrtnc.leaningtech.com/20260317_2978/loader.js',
+  ];
+  for (const href of files) {
+    const link = document.createElement('link');
+    link.rel = 'prefetch';
+    link.href = href;
+    document.head.appendChild(link);
+  }
+}
+if ('requestIdleCallback' in window) requestIdleCallback(warmPlayerCache, { timeout:5000 });
+else setTimeout(warmPlayerCache, 3000);
+
 /* ---------- Toolbar ---------- */
+updateStretchButton();
+$('#stretchButton').addEventListener('click', () => {
+  try { localStorage.setItem('funjar-stretch', stretchOn() ? '0' : '1'); } catch {}
+  updateStretchButton();
+  try { gameFrame.contentWindow.postMessage({ type:'funjar-fullscreen' }, location.origin); } catch {}
+  focusGame();
+});
+window.addEventListener('storage', event => { if (event.key === 'funjar-stretch') updateStretchButton(); });
 $('#backHome').addEventListener('click', requestClose);
 $('#retryGame').addEventListener('click', () => { if (currentGame) openGame(currentGame.id); });
 $('#emulatorMenu').addEventListener('click', () => {

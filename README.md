@@ -9,7 +9,7 @@
 
 No installs. No sign-ups. Just pick a game and press **OK**.
 
-![Games](https://img.shields.io/badge/games-18-ED6431?style=for-the-badge)
+![Games](https://img.shields.io/badge/games-16-ED6431?style=for-the-badge)
 ![Platform](https://img.shields.io/badge/runs%20on-PC%20%7C%20phone-43c46b?style=for-the-badge)
 ![Engine](https://img.shields.io/badge/engine-freej2me--web%20%2B%20CheerpJ-4fa3e0?style=for-the-badge)
 ![PRs welcome](https://img.shields.io/badge/PRs-welcome-b46be0?style=for-the-badge)
@@ -43,11 +43,11 @@ Remember the J2ME games on keypad phones? **FunJar** brings them back as a pixel
 | | | |
 | --- | --- | --- |
 | Asphalt Nitro | Assassin's Creed III | Bounce Tales |
-| Cars RS 500 | Crash Bandicoot: Mutant Island | Crazy Penguin Catapult |
-| Danger Dash | Diamond Rush | Enthiran |
-| ICC Cricket World Cup 2011 | Ice Age Village | IPL T20 Cricket |
-| Modern Combat 4: Zero Hour | Prince of Persia: The Sands of Time | Prince of Persia: Warrior Within |
-| Snake III | The Amazing Spider-Man | Thor: The Dark World |
+| Cars RS 500 | Crazy Penguin Catapult | Danger Dash |
+| Diamond Rush | Enthiran | ICC Cricket World Cup 2011 |
+| Ice Age Village | IPL T20 Cricket | Modern Combat 4: Zero Hour |
+| Prince of Persia: The Sands of Time | Snake III | The Amazing Spider-Man |
+| Thor: The Dark World | | |
 
 > Got a game you love that isn't here? See [Contributing](#-contributing).
 
@@ -73,6 +73,8 @@ Click the ⚙ gear (or **Keys** in the player) to remap anything. Only mapped ke
 - **Centre:** the game screen.
 - **Right side:** the 3×4 number pad with <kbd>*</kbd> and <kbd>#</kbd>.
 - **◀** goes back to the library and **⚙** opens the emulator menu. Your phone's back button closes the game too.
+
+The game fills the screen; the **⤢** button (or **Stretch** on a computer) stretches it to fill every pixel. Touch-screen games (`t: 1` in the config) hide the keypad and use the whole screen.
 
 Add `?touch=1` or `?touch=0` to the URL to force the phone layout on or off.
 
@@ -129,13 +131,14 @@ h = 320
 
 [
 {'name':'snake_iii_244454','l':0},
-{'name':'prince_of_perisa_wa','l':0,'w':176,'h':208}
+{'name':'ice_age_village_260978','l':1,'w':480,'h':800,'t':1}
 ]
 ```
 
 - The top `w` and `h` lines set the default screen size.
 - `name` is the JAR file name without `.jar`.
 - `l: 1` turns on FreeJ2ME's screen rotation for that game.
+- `t: 1` marks a touch-screen game: on phones it gets the whole screen and no on-screen keypad.
 - `w` and `h` inside an entry override the default size for that game only.
 
 Each game's thumbnail comes from the MIDlet icon inside its JAR.
@@ -149,8 +152,11 @@ These changes in `emulator/web/src` and the emulator's Java code stop games from
 - **Event queue race:** queued events are handed to the game straight away.
 - **Invisible screen:** scaling always fits the available area instead of dropping to zero on small screens.
 - **Silent hangs:** audio is resumed on every input, so games waiting for a sound to end don't stall.
-- **Busy loops (Prince of Persia):** every Java thread shares the browser's single thread, so a game spinning in `while (true)` froze the tab. The emulator now rewrites game code as it loads: `Thread.yield()` becomes a 1 ms sleep, and any loop that runs for more than 20 ms without pausing takes a 1 ms break. The patched runtime is `emulator/web/freej2me-funjar.jar`, and the original `freej2me-web.jar` is left untouched.
+- **Busy loops (games like Prince of Persia):** every Java thread shares the browser's single thread, so a game spinning in `while (true)` froze the tab. The emulator now rewrites game code as it loads: `Thread.yield()` becomes a 1 ms sleep, and any loop that runs for more than 20 ms without pausing takes a 1 ms break. The patched runtime is `emulator/web/freej2me-funjar-v2.jar`, and the original `freej2me-web.jar` is left untouched.
 - **Double key presses:** keys now take a single path into the emulator.
+- **Touch on rotated games:** with `l: 1`, taps and drags were mirrored (up/down inverted, taps missed). They now land where you touch.
+- **Stuck at "Loading the Java runtime" on phones:** sound used to start first and wait for audio, which phones keep off until you tap the game. Sound now starts alongside Java, and a **Tap to play** button appears when a phone needs it.
+- **Faster start:** Java and sound load in parallel, the player's files are fetched while you browse the library, and after the first game FunJar remembers which Java files were needed so the next start downloads them all at once (with a real percentage).
 
 ## 🙏 Credits and licences
 

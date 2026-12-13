@@ -17,7 +17,7 @@
 
 	<echo message="Building JAR" />
 	<jar
-		destfile="web/freej2me-funjar.jar"
+		destfile="web/freej2me-funjar-v2.jar"
 		basedir="build/classes">
 		<fileset dir="resources" />
 	</jar>

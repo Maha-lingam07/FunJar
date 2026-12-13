@@ -23,7 +23,20 @@
     {
       "source": "/emulator/web/(.*)\\.jar",
       "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, must-revalidate" },
         { "key": "Content-Type", "value": "application/java-archive" }
+      ]
+    },
+    {
+      "source": "/emulator/web/freej2me-funjar-v2.jar",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/emulator/web/(.*)\\.wasm",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=604800" }
       ]
     },
     {

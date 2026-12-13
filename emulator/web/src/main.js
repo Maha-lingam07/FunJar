@@ -19,24 +19,45 @@ const sp = new URLSearchParams(location.search);
 const cheerpjWebRoot = '/app'+location.pathname.replace(/\/[^/]*$/,'');
 
 let isMobile = sp.get('mobile') === '1' || sp.get('mobile') === 'true';
+// 't': 1 in Jars/config.txt: a touch-screen game, so no on-screen keypad
+const isTouchGame = sp.get('touch') === '1';
 const inFrame = window.parent !== window;
 
 let display = null;
 let screenCtx = null;
 
-let fractionScale = sp.get('fractionScale') || (localStorage && localStorage.getItem("pl.zb3.freej2me.fractionScale") === "true");
 let scaleSet = false;
 
 const keyRepeatManager = new KeyRepeatManager();
 
 window.evtQueue = evtQueue;
 
+// FunJar: "Stretch" fills the whole space and ignores the game's shape; the
+// default keeps the shape and makes the game as big as it fits. Shared with the
+// FunJar page through localStorage (its Stretch button).
+const STRETCH_KEY = 'funjar-stretch';
+function isStretch() {
+    try { return localStorage.getItem(STRETCH_KEY) === '1'; } catch { return false; }
+}
+function setStretch(on) {
+    try { localStorage.setItem(STRETCH_KEY, on ? '1' : '0'); } catch {}
+    updateFitButton();
+    autoscale();
+}
+function updateFitButton() {
+    const button = document.getElementById('fj-fit');
+    if (!button) return;
+    const on = isStretch();
+    button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    button.title = on ? 'Stretched to fill: tap to keep the game\'s shape' : 'Tap to stretch the game to fill the screen';
+}
+window.funjarToggleStretch = () => { setStretch(!isStretch()); return isStretch(); };
+
 function autoscale() {
     if (!scaleSet) return;
 
     // FunJar: size the canvas from the real box it lives in, so the same code
-    // works for desktop, fullscreen, and the phone layouts (landscape keypad on
-    // both sides, or portrait keypad below).
+    // works for desktop, fullscreen and both phone layouts.
     const area = document.getElementById('screen-area');
     const style = getComputedStyle(area);
     const availWidth = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
@@ -45,18 +66,43 @@ function autoscale() {
     const canvasHeight = screenCtx.canvas.height;
     if (availWidth <= 0 || availHeight <= 0 || !canvasWidth || !canvasHeight) return;
 
-    let scale = Math.min(availWidth / canvasWidth, availHeight / canvasHeight);
-
-    // Whole-number scaling keeps pixels crisp, but only when it still fits;
-    // the old code floored a scale below 1 to 0 and the game vanished on
-    // small phone screens.
-    if (!fractionScale && !isMobile && scale >= 1) {
-        scale = Math.floor(scale);
+    // Phone, landscape, keypad game: the keys sit over the left and right of
+    // the screen. Use the gap between them when the game is nearly as big
+    // there; otherwise use the whole screen and let the keys go see-through.
+    let boxWidth = availWidth;
+    let keysOver = false;
+    const left = document.getElementById('left-keys');
+    const right = document.getElementById('right-keys');
+    const sideKeys = isMobile && !isTouchGame && left && right && left.offsetParent !== null
+        && matchMedia('(orientation: landscape)').matches;
+    let centreWidth = availWidth;
+    if (sideKeys) {
+        const areaRect = area.getBoundingClientRect();
+        const leftEdge = left.getBoundingClientRect().right - areaRect.left;
+        const rightEdge = right.getBoundingClientRect().left - areaRect.left;
+        centreWidth = Math.max(0, Math.min(rightEdge, availWidth - leftEdge) - Math.max(leftEdge, availWidth - rightEdge));
+        const fullScale = Math.min(availWidth / canvasWidth, availHeight / canvasHeight);
+        const centreScale = Math.min(centreWidth / canvasWidth, availHeight / canvasHeight);
+        // (Stretch fills the same box: the gap between the keys, or the whole
+        // screen when the game already runs under them.)
+        if (centreScale >= fullScale * 0.8) boxWidth = centreWidth;
     }
 
+    let width, height;
+    if (isStretch()) {
+        width = boxWidth;
+        height = availHeight;
+    } else {
+        const scale = Math.min(boxWidth / canvasWidth, availHeight / canvasHeight);
+        width = canvasWidth * scale;
+        height = canvasHeight * scale;
+    }
+    if (sideKeys) keysOver = width > centreWidth + 2;
+    document.body.classList.toggle('keys-over', keysOver);
+
     display.style.zoom = '';
-    display.style.width = `${Math.max(1, Math.floor(canvasWidth * scale))}px`;
-    display.style.height = `${Math.max(1, Math.floor(canvasHeight * scale))}px`;
+    display.style.width = `${Math.max(1, Math.floor(width))}px`;
+    display.style.height = `${Math.max(1, Math.floor(height))}px`;
 }
 
 function pointerPosition(clientX, clientY) {
@@ -132,9 +178,7 @@ function setListeners() {
     keyRepeatManager.register((kind, key, args) => {
         if (kind === 'click') {
             if (key === 'Maximize') {
-                fractionScale = !fractionScale;
-                localStorage && localStorage.setItem("pl.zb3.freej2me.fractionScale", fractionScale);
-                autoscale();
+                setStretch(!isStretch());
             }
         } else if (codeMap[key]) {
             const keyCode = codeMap[key];
@@ -273,6 +317,9 @@ function setListeners() {
     if (window.ResizeObserver) {
         new ResizeObserver(scheduleAutoscale).observe(document.getElementById('screen-area'));
     }
+    window.addEventListener('storage', event => {
+        if (event.key === STRETCH_KEY) { updateFitButton(); autoscale(); }
+    });
     window.addEventListener('message', event => {
         if (event.source !== window.parent) return;
         if (event.data?.type === 'funjar-fullscreen') autoscale();
@@ -332,6 +379,11 @@ function exitGame() {
 
 function initPhoneButtons() {
     document.getElementById('fj-back')?.addEventListener('click', exitGame);
+    document.getElementById('fj-fit')?.addEventListener('click', () => {
+        setStretch(!isStretch());
+        display.focus();
+    });
+    updateFitButton();
     const menu = document.getElementById('fj-menu');
     if (menu) {
         // opens the freej2me options screen (same as Esc in the original emulator)
@@ -371,25 +423,170 @@ async function ensureAppInstalled(lib, appId) {
     }
 }
 
+/* ---------- Loading progress ----------
+ * The FunJar page shows one percentage. Each stage owns a slice of it:
+ *   0-60  Java environment (CheerpJ)   60-70  emulator
+ *   70-82 checking the game file        82-100 starting the game
+ * Where the browser gives no real progress, the bar creeps towards the end of
+ * the slice so it never looks frozen, and jumps when the stage finishes. */
+let progressValue = 0;
+let progressCreep = 0;
+function progress(percent, message, creepTo = null) {
+    clearInterval(progressCreep);
+    progressValue = Math.max(progressValue, Math.min(100, percent));
+    post(message);
+    if (creepTo != null) {
+        progressCreep = setInterval(() => {
+            // close a tenth of the remaining gap every half second
+            const next = progressValue + (creepTo - progressValue) * 0.1;
+            if (creepTo - next < 0.3) return;
+            progressValue = next;
+            post(message);
+        }, 500);
+    }
+    function post(text) {
+        const label = text ? `${text} ${Math.floor(progressValue)}%` : `${Math.floor(progressValue)}%`;
+        const loading = document.getElementById('loading');
+        if (loading && !scaleSet) loading.textContent = label;
+        window.parent.postMessage({ type: 'funjar-progress', message: text, percent: Math.floor(progressValue) }, location.origin);
+    }
+}
+
+/* ---------- Sound start-up ----------
+ * Sound used to be set up before Java and was awaited. Phone browsers keep
+ * audio switched off until the player touches *this* frame, and the sound
+ * engine waits for audio to run, so on phones loading stopped forever at
+ * "Loading the Java runtime". Now sound starts alongside Java, and if audio is
+ * still off when the game is ready, the player gets a "Tap to play" button
+ * (that tap switches audio on). */
+let audioReadyResolve;
+const audioReady = new Promise(resolve => { audioReadyResolve = resolve; });
+
+function startAudio() {
+    try {
+        window.libmidi = new LibMidi(createUnlockingAudioContext());
+    } catch (e) {
+        console.warn('FunJar: no audio', e);
+        window.libmidi = null;
+        audioReadyResolve(false);
+        return;
+    }
+    window.libmidi.init().then(() => {
+        window.libmidi.midiPlayer?.addEventListener('end-of-media', e => {
+            window.evtQueue.queueEvent({kind: 'player-eom', player: e.target});
+        });
+        audioReadyResolve(true);
+    }, e => {
+        console.warn('FunJar: sound could not start', e);
+        audioReadyResolve(false);
+    });
+}
+
+function audioRunning() {
+    return window.libmidi?.context?.state === 'running';
+}
+
+function waitFor(promise, ms) {
+    return Promise.race([promise, new Promise(resolve => setTimeout(() => resolve(undefined), ms))]);
+}
+
+// Shown only when audio is still off once the game is ready to start.
+function tapToPlay() {
+    return new Promise(resolve => {
+        const button = document.createElement('button');
+        button.id = 'tap-to-play';
+        button.type = 'button';
+        button.innerHTML = '<span>&#9654;</span> Tap to play';
+        document.body.appendChild(button);
+        // let the player see (and tap) this frame's button
+        window.parent.postMessage({ type: 'funjar-need-tap' }, location.origin);
+        const go = () => {
+            button.remove();
+            try { window.libmidi?.context?.resume(); } catch {}
+            resolve();
+        };
+        button.addEventListener('click', go, { once: true });
+    });
+}
+
+// A stand-in for the MIDI player when sound couldn't start, so games that
+// play music still run (silently) instead of failing. "Playing" ends at once
+// so games that wait for the end of a tune carry on.
+const silentMidiPlayer = {
+    duration: -1,
+    volume: 1,
+    async setSequence() {},
+    play() { setTimeout(() => window.evtQueue.queueEvent({ kind: 'player-eom', player: silentMidiPlayer }), 30); },
+    loop() {},
+    stop() {},
+    shortEvent() {},
+    async getPosition() { return 0; },
+    seek() {},
+};
+window.funjarMidiPlayer = async () => {
+    const ok = await waitFor(audioReady, 4000);
+    return (ok && window.libmidi?.midiPlayer) || silentMidiPlayer;
+};
+
+/* ---------- Faster start: remember what Java needed last time ----------
+ * After a game has started, CheerpJ can list the runtime files it used. We keep
+ * that list in this browser; next time CheerpJ downloads those files all at
+ * once at the start (in parallel) and reports real progress. */
+const CHEERPJ_VERSION = (document.querySelector('script[src*="leaningtech.com"]')?.src.match(/\/(\d{8}_\d+)\//) || [])[1] || 'unknown';
+const PRELOAD_KEY = 'funjar-cheerpj-preload-' + CHEERPJ_VERSION;
+
+function savedPreload() {
+    try {
+        const text = localStorage.getItem(PRELOAD_KEY);
+        const value = text && JSON.parse(text);
+        return value && typeof value === 'object' && Object.keys(value).length ? value : null;
+    } catch { return null; }
+}
+
+function rememberPreload() {
+    try {
+        if (typeof cjGetRuntimeResources !== 'function') return;
+        const text = cjGetRuntimeResources();
+        if (text && JSON.parse(text) && text.length < 1500000) localStorage.setItem(PRELOAD_KEY, text);
+    } catch (e) { /* only a speed-up */ }
+}
+
 async function init() {
     if (isMobile) document.body.classList.add('mobile');
-    document.getElementById("loading").textContent = "Loading CheerpJ...";
-    window.parent.postMessage({ type: 'funjar-progress', message: 'Loading the Java runtime…' }, location.origin);
+    if (isTouchGame) document.body.classList.add('touch-game');
 
     display = document.getElementById('display');
     screenCtx = display.getContext('2d');
 
     setListeners();
 
-    window.libmidi = new LibMidi(createUnlockingAudioContext());
-    await window.libmidi.init();
-    window.libmidi.midiPlayer.addEventListener('end-of-media', e => {
-        window.evtQueue.queueEvent({kind: 'player-eom', player: e.target});
-    })
+    if (typeof cheerpjInit !== 'function') {
+        throw new Error('The Java engine (CheerpJ) could not be downloaded. Check your internet connection, then retry.');
+    }
+
+    progress(2, 'Loading the Java environment…', 56);
+    startAudio();
     window.libmedia = new LibMedia();
 
-    await cheerpjInit({
+    const preload = savedPreload();
+    const initOptions = {
         enableDebug: false,
+        status: 'none',
+    };
+    if (preload) {
+        initOptions.preloadResources = preload;
+        initOptions.preloadProgress = (done, total) => {
+            if (total > 0) progress(2 + 54 * done / total, 'Loading the Java environment…', 58);
+        };
+    }
+
+    // If this takes very long, say so (the bar keeps moving either way).
+    const slowTimer = setTimeout(() => {
+        progress(progressValue, 'Still loading the Java environment (slow connection?)…', 58);
+    }, 30000);
+
+    await cheerpjInit({
+        ...initOptions,
         natives: {
             ...canvasFontNatives,
             ...canvasGraphicsNatives,
@@ -397,6 +594,10 @@ async function init() {
             ...jsReferenceNatives,
             ...mediaBridgeNatives,
             ...midiBridgeNatives,
+            // FunJar: wait for sound (briefly), else hand out a silent player
+            async Java_pl_zb3_freej2me_bridge_media_MidiBridge_getMidiPlayer(lib) {
+                return await window.funjarMidiPlayer();
+            },
             async Java_pl_zb3_freej2me_bridge_shell_Shell_setTitle(lib, title) {
                 document.title = title;
             },
@@ -410,10 +611,14 @@ async function init() {
             },
             async Java_pl_zb3_freej2me_bridge_shell_Shell_setCanvasSize(lib, width, height) {
                 if (!scaleSet) {
+                    clearInterval(progressCreep);
+                    progressValue = 100;
                     document.getElementById('loading').hidden = true;
                     display.style.display = '';
                     scaleSet = true;
                     display.focus();
+                    // the game is up: note which Java files it needed (see rememberPreload)
+                    setTimeout(rememberPreload, 15000);
                 }
                 screenCtx.canvas.width = width;
                 screenCtx.canvas.height = height;
@@ -460,9 +665,10 @@ async function init() {
         }
     });
 
-    document.getElementById("loading").textContent = "Loading...";
+    clearTimeout(slowTimer);
 
-    const lib = await cheerpjRunLibrary(cheerpjWebRoot+"/freej2me-funjar.jar");
+    progress(60, 'Loading the emulator…', 69);
+    const lib = await cheerpjRunLibrary(cheerpjWebRoot+"/freej2me-funjar-v2.jar");
 
     const FreeJ2ME = await lib.org.recompile.freej2me.FreeJ2ME;
 
@@ -474,7 +680,7 @@ async function init() {
 
         args = ['app', sp.get('app')];
     } else if (sp.get('jarPath')) {
-        window.parent.postMessage({ type: 'funjar-progress', message: 'Checking the game file…' }, location.origin);
+        progress(70, 'Checking the game file…', 81);
         const jarUrl = new URL(sp.get('jarPath'), location.href);
         if (jarUrl.origin !== location.origin) throw new Error('The game JAR must come from this site.');
         const response = await fetch(jarUrl, { method: 'HEAD' });
@@ -510,7 +716,7 @@ async function init() {
     } else if (sp.get('upload')) {
         // FunJar: a JAR the player added from their own device. It lives in
         // this browser's IndexedDB (see app.js) and is never sent anywhere.
-        window.parent.postMessage({ type: 'funjar-progress', message: 'Opening your game file…' }, location.origin);
+        progress(70, 'Opening your game file…', 81);
         const uploadId = sp.get('upload');
         const record = await readUploadedJar(uploadId);
         if (!record || !record.data) throw new Error('This game file is no longer saved in this browser. Add it again from "My games".');
@@ -563,7 +769,16 @@ async function init() {
         args = ['jar', cheerpjWebRoot+"/jar/" + (sp.get('jar') || "game.jar")];
     }
 
-    window.parent.postMessage({ type: 'funjar-progress', message: 'Starting the game…' }, location.origin);
+    // Sound: usually already on (desktop). On phones it needs one tap here.
+    if (!audioRunning() && window.libmidi) {
+        await waitFor(audioReady, 800);
+        if (!audioRunning()) {
+            progress(82, 'Ready!');
+            await tapToPlay();
+        }
+    }
+    progress(82, 'Starting the game…', 98);
+    await waitFor(audioReady, 3000);
     FreeJ2ME.main(args).catch(e => {
         if (typeof e?.printStackTrace === 'function') e.printStackTrace();
         else console.error(e);
@@ -577,6 +792,9 @@ async function init() {
 
 init().catch(error => {
     console.error('Could not start the game', error);
+    clearInterval(progressCreep);
+    // a stale "files to preload" list must never block the next start
+    try { localStorage.removeItem(PRELOAD_KEY); } catch {}
     const message = error?.message || 'The game could not be loaded.';
     document.getElementById('loading').textContent = message;
     window.parent.postMessage({ type: 'funjar-game-error', message }, location.origin);

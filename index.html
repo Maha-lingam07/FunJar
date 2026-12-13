@@ -10,6 +10,9 @@
     <link rel="preload" href="assets/fonts/press-start-2p-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="assets/fonts/pixelify-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="styles.css" />
+    <!-- the game player's Java engine comes from here: connect early -->
+    <link rel="preconnect" href="https://cjrtnc.leaningtech.com" crossorigin />
+    <link rel="dns-prefetch" href="https://cjrtnc.leaningtech.com" />
   </head>
   <body>
     <div class="sky" aria-hidden="true"></div>
@@ -148,6 +151,7 @@
         <div class="player-actions">
           <button class="px-btn small ghost" id="emulatorMenu" type="button" title="Freej2me options: phone type, screen size, sound">Emulator menu</button>
           <button class="px-btn small ghost" id="keySettings" type="button" title="Customize keys"><span class="ico">⚙</span> Keys</button>
+          <button class="px-btn small ghost" id="stretchButton" type="button" aria-pressed="false" title="Stretch the game to fill the screen (ignores its shape)"><span class="ico">⤢</span> Stretch</button>
           <button class="px-btn small" id="fullscreenButton" type="button"><span class="ico">⛶</span> Fullscreen</button>
         </div>
       </div>
@@ -156,7 +160,8 @@
           <iframe id="gameFrame" title="Java game" allow="fullscreen; autoplay; gamepad"></iframe>
           <div class="loading-screen" id="playerLoading">
             <img src="assets/funjar-mark.svg" alt="" width="96" height="96" class="loading-logo" />
-            <div class="loading-bar"><i></i></div>
+            <div class="loading-bar" id="loadingBar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="loadingFill"></i></div>
+            <span class="loading-percent" id="loadingPercent">0%</span>
             <span id="playerStatus">Loading…</span>
             <button class="px-btn small" id="retryGame" type="button" hidden>Retry</button>
           </div>
