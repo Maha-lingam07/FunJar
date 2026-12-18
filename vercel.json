@@ -28,7 +28,7 @@
       ]
     },
     {
-      "source": "/emulator/web/freej2me-funjar-v2.jar",
+      "source": "/emulator/web/freej2me-funjar-v3.jar",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]

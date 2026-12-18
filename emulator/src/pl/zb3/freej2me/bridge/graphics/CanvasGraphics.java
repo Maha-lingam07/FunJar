@@ -116,11 +116,41 @@ public class CanvasGraphics extends javax.microedition.lcdui.Graphics {
             y = anchorY(y, subh, anchor);
             drawImage(((CanvasImage)image).getBitmapOrCanvas(), subx, suby, x, y, subw, subh);
         } else {
-            // this path is not so optimized
-            CanvasImage img = new CanvasImage((CanvasImage)image, subx, suby, subw, subh, transform);
-            x = anchorX(x, img.width, anchor);
-            y = anchorY(y, img.height, anchor);
-            drawImage(img.getBitmapOrCanvas(), 0, 0, x, y, img.width, img.height);
+            // FunJar: draw the rotated/mirrored region straight onto this
+            // canvas with a canvas transform. This used to build a brand new
+            // bitmap for every call (a mirrored sprite, or the whole screen of
+            // a rotated game, on every frame), which phones handle badly.
+            int a90 = 0;
+            boolean mirror = false;
+            switch (transform) {
+                case javax.microedition.lcdui.game.Sprite.TRANS_ROT90:
+                case javax.microedition.lcdui.game.Sprite.TRANS_MIRROR_ROT90:
+                    a90 = 1;
+                    break;
+                case javax.microedition.lcdui.game.Sprite.TRANS_ROT180:
+                case javax.microedition.lcdui.game.Sprite.TRANS_MIRROR_ROT180:
+                    a90 = 2;
+                    break;
+                case javax.microedition.lcdui.game.Sprite.TRANS_ROT270:
+                case javax.microedition.lcdui.game.Sprite.TRANS_MIRROR_ROT270:
+                    a90 = 3;
+                    break;
+            }
+            switch (transform) {
+                case javax.microedition.lcdui.game.Sprite.TRANS_MIRROR:
+                case javax.microedition.lcdui.game.Sprite.TRANS_MIRROR_ROT90:
+                case javax.microedition.lcdui.game.Sprite.TRANS_MIRROR_ROT180:
+                case javax.microedition.lcdui.game.Sprite.TRANS_MIRROR_ROT270:
+                    mirror = true;
+                    break;
+            }
+            boolean swap = (a90 & 1) != 0;
+            int outWidth = swap ? subh : subw;
+            int outHeight = swap ? subw : subh;
+            x = anchorX(x, outWidth, anchor);
+            y = anchorY(y, outHeight, anchor);
+            drawImageTransformed(ctxHandle, ((CanvasImage)image).getBitmapOrCanvas(),
+                    subx, suby, subw, subh, x, y, a90, mirror);
         }
         argbCache = null;
 	}
@@ -425,6 +455,10 @@ public class CanvasGraphics extends javax.microedition.lcdui.Graphics {
 
 	private static native void setFullState(Object handle, String fontString, boolean b, int i, int j, int k, int l, int x, int y,
             int width, int height, int translateX, int translateY);
+
+	// FunJar: see drawRegion
+	private static native void drawImageTransformed(Object handle, Object source, int sx, int sy, int sw, int sh,
+			int dx, int dy, int a90, boolean mirror);
 
 	private static native void drawImage2(Object handle, Object canvasRef, int sx, int sy, int x, int y, int width, int height,
             boolean flipY, boolean withAlpha);

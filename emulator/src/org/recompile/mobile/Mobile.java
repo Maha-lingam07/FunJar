@@ -287,12 +287,57 @@ public class Mobile
 
 	// replaces Thread.yield() in game code
 	public static void yieldThread() {
-		lastBreath.get()[0] = System.currentTimeMillis();
 		breathe();
+		lastBreath.get()[0] = System.currentTimeMillis();
+	}
+
+	// FunJar: replace Thread.sleep() and Object.wait() in game code. They
+	// record that the thread paused by itself, so loopTick() below doesn't
+	// also pause it in the middle of a frame. (Before, a game that slept
+	// normally every frame still got an extra forced pause about every 20 ms,
+	// often in the middle of drawing, which made the frame rate uneven.)
+	public static void sleepThread(long millis) throws InterruptedException {
+		try {
+			Thread.sleep(millis);
+		} finally {
+			lastBreath.get()[0] = System.currentTimeMillis();
+		}
+	}
+
+	public static void sleepThread(long millis, int nanos) throws InterruptedException {
+		try {
+			Thread.sleep(millis, nanos);
+		} finally {
+			lastBreath.get()[0] = System.currentTimeMillis();
+		}
+	}
+
+	public static void waitObject(Object target) throws InterruptedException {
+		try {
+			target.wait();
+		} finally {
+			lastBreath.get()[0] = System.currentTimeMillis();
+		}
+	}
+
+	public static void waitObject(Object target, long millis) throws InterruptedException {
+		try {
+			target.wait(millis);
+		} finally {
+			lastBreath.get()[0] = System.currentTimeMillis();
+		}
+	}
+
+	public static void waitObject(Object target, long millis, int nanos) throws InterruptedException {
+		try {
+			target.wait(millis, nanos);
+		} finally {
+			lastBreath.get()[0] = System.currentTimeMillis();
+		}
 	}
 
 	// called on every loop back-edge in game code; sleeps 1 ms when the
-	// current thread has been running for 20 ms without pausing
+	// current thread has been running for 20 ms without pausing by itself
 	public static void loopTick() {
 		if ((++loopCounter & 0x3FF) != 0) {
 			return;

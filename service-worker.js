@@ -1,4 +1,4 @@
-const CACHE_NAME = 'funjar-shell-v5';
+const CACHE_NAME = 'funjar-shell-v6';
 const SHELL_FILES = [
   './',
   './index.html',

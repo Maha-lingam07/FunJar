@@ -732,6 +732,11 @@ function openGame(id) {
     launchParams.set('height', String(currentGame.height));
   }
   if (currentGame.touch) launchParams.set('touch', '1');
+  // ?perf=1 on the FunJar page shows the player's performance overlay;
+  // ?syncgfx=0 turns the faster drawing off again (for comparison).
+  const pageParams = new URLSearchParams(location.search);
+  if (pageParams.get('perf') === '1') launchParams.set('perf', '1');
+  if (pageParams.get('syncgfx') === '0') launchParams.set('syncgfx', '0');
   if (isTouchDevice) {
     launchParams.set('mobile', '1');
     enterPhoneMode();
@@ -898,7 +903,7 @@ function warmPlayerCache() {
   const files = [
     'emulator/web/run.html',
     'emulator/web/src/main.js',
-    'emulator/web/freej2me-funjar-v2.jar',
+    'emulator/web/freej2me-funjar-v3.jar',
     'emulator/web/libmidi/libmidi.wasm',
     'https://cjrtnc.leaningtech.com/20260317_2978/loader.js',
   ];

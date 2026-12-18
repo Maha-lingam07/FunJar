@@ -551,7 +551,71 @@ function rememberPreload() {
     } catch (e) { /* only a speed-up */ }
 }
 
+/* ---------- Performance overlay (?perf=1) ----------
+ * Shows, once a second: game frames per second, browser frames per second,
+ * the slowest browser frame, Java->JavaScript calls per game frame, and how
+ * many milliseconds per second the page was busy with long tasks. Open a game
+ * with ?perf=1 on the FunJar page (or on run.html) to see it. */
+const perfEnabled = sp.get('perf') === '1';
+const perfStats = { calls: 0, frames: 0 };
+
+function instrumentNatives(natives) {
+    const wrapped = {};
+    for (const [name, fn] of Object.entries(natives)) {
+        const isFrame = name.endsWith('CanvasGraphics_drawImage2') || name.endsWith('CanvasGraphics_drawImageTransformed');
+        wrapped[name] = function (lib, ctx, ...rest) {
+            perfStats.calls++;
+            if (isFrame && ctx === screenCtx) perfStats.frames++;
+            return fn.call(this, lib, ctx, ...rest);
+        };
+    }
+    return wrapped;
+}
+
+function startPerfOverlay() {
+    const box = document.createElement('div');
+    box.id = 'fj-perf';
+    box.style.cssText = 'position:fixed;left:4px;top:4px;z-index:99;padding:4px 6px;border-radius:4px;' +
+        'background:rgba(0,0,0,.7);color:#7CFC9A;font:11px/1.35 ui-monospace,monospace;white-space:pre;pointer-events:none';
+    box.textContent = 'perf: waiting for the game…';
+    document.body.appendChild(box);
+
+    let rafFrames = 0, worstFrame = 0, lastRaf = performance.now(), longTaskMs = 0;
+    const tick = now => {
+        rafFrames++;
+        worstFrame = Math.max(worstFrame, now - lastRaf);
+        lastRaf = now;
+        requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    try {
+        new PerformanceObserver(list => {
+            for (const entry of list.getEntries()) longTaskMs += entry.duration;
+        }).observe({ type: 'longtask', buffered: false });
+    } catch { /* not supported (Safari, Firefox) */ }
+
+    let lastReport = performance.now();
+    setInterval(() => {
+        const now = performance.now();
+        const seconds = (now - lastReport) / 1000;
+        lastReport = now;
+        const gameFps = perfStats.frames / seconds;
+        const callsPerFrame = perfStats.frames ? Math.round(perfStats.calls / perfStats.frames) : perfStats.calls;
+        box.textContent =
+            `game  ${gameFps.toFixed(1)} fps\n` +
+            `page  ${(rafFrames / seconds).toFixed(1)} fps, worst ${Math.round(worstFrame)} ms\n` +
+            `calls ${callsPerFrame} per frame\n` +
+            `busy  ${Math.round(longTaskMs / seconds)} ms/s in long tasks`;
+        perfStats.calls = 0;
+        perfStats.frames = 0;
+        rafFrames = 0;
+        worstFrame = 0;
+        longTaskMs = 0;
+    }, 1000);
+}
+
 async function init() {
+    if (perfEnabled) startPerfOverlay();
     if (isMobile) document.body.classList.add('mobile');
     if (isTouchGame) document.body.classList.add('touch-game');
 
@@ -585,9 +649,7 @@ async function init() {
         progress(progressValue, 'Still loading the Java environment (slow connection?)…', 58);
     }, 30000);
 
-    await cheerpjInit({
-        ...initOptions,
-        natives: {
+    const natives = {
             ...canvasFontNatives,
             ...canvasGraphicsNatives,
             ...gles2Natives,
@@ -662,13 +724,17 @@ async function init() {
                 debugger;
                 console.log('[sayobject]', label, obj);
             }
-        }
+    };
+
+    await cheerpjInit({
+        ...initOptions,
+        natives: perfEnabled ? instrumentNatives(natives) : natives,
     });
 
     clearTimeout(slowTimer);
 
     progress(60, 'Loading the emulator…', 69);
-    const lib = await cheerpjRunLibrary(cheerpjWebRoot+"/freej2me-funjar-v2.jar");
+    const lib = await cheerpjRunLibrary(cheerpjWebRoot+"/freej2me-funjar-v3.jar");
 
     const FreeJ2ME = await lib.org.recompile.freej2me.FreeJ2ME;
 

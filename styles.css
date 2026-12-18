@@ -52,6 +52,16 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 body.playing { overflow: hidden; }
+/* FunJar: while a game is open the library is fully covered by the player.
+   Stop drawing it and stop its animations and blur, so the phone spends that
+   time on the game (the page and the game share one thread). */
+body.playing > .sky,
+body.playing > .topbar,
+body.playing > #home { visibility: hidden; }
+body.playing > .sky *, body.playing > .sky::after,
+body.playing > .topbar, body.playing > .topbar *,
+body.playing > #home * { animation-play-state: paused !important; }
+body.playing > .topbar { backdrop-filter: none; }
 img { image-rendering: auto; }
 a { color: inherit; }
 button { font: inherit; color: inherit; }

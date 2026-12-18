@@ -18,7 +18,7 @@ async function main() {
         enableDebug: false
     });
 
-    lib = await cheerpjRunLibrary(cheerpjWebRoot+"/freej2me-funjar-v2.jar");
+    lib = await cheerpjRunLibrary(cheerpjWebRoot+"/freej2me-funjar-v3.jar");
 
     document.getElementById("loading").textContent = "Loading...";
 

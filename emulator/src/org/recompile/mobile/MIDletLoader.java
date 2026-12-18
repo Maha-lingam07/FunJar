@@ -557,6 +557,16 @@ public class MIDletLoader extends URLClassLoader {
 					// FunJar: Thread.yield() doesn't give the browser a turn; a
 					// 1 ms sleep does, and is what the game meant anyway.
 					mv.visitMethodInsn(INVOKESTATIC, "org/recompile/mobile/Mobile", "yieldThread", "()V");
+				} else if (opcode == INVOKESTATIC && name.equals("sleep") && owner.equals("java/lang/Thread")
+						&& (desc.equals("(J)V") || desc.equals("(JI)V"))) {
+					// FunJar: a normal sleep counts as a pause (see Mobile.sleepThread)
+					mv.visitMethodInsn(INVOKESTATIC, "org/recompile/mobile/Mobile", "sleepThread", desc);
+				} else if (opcode == INVOKEVIRTUAL && name.equals("wait")
+						&& (desc.equals("()V") || desc.equals("(J)V") || desc.equals("(JI)V"))) {
+					// FunJar: so does waiting on a monitor (Object.wait is final,
+					// so the owner can be any class)
+					mv.visitMethodInsn(INVOKESTATIC, "org/recompile/mobile/Mobile", "waitObject",
+							"(Ljava/lang/Object;" + desc.substring(1));
 				} else if (opcode == INVOKEVIRTUAL && name.equals("getResourceAsStream") && owner.equals("java/lang/Class")) {
 					mv.visitMethodInsn(INVOKESTATIC, "org/recompile/mobile/Mobile", name,
 							"(Ljava/lang/Class;Ljava/lang/String;)Ljava/io/InputStream;");
